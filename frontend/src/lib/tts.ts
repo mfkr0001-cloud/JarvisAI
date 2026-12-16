@@ -36,6 +36,13 @@ let controller: AbortController | null = null;
 let token = 0;
 let healthProbe: Promise<void> | null = null;
 
+function hasAndroidBrowserTts(): boolean {
+  return typeof window !== 'undefined'
+    && window.location.hostname === 'appassets.androidplatform.net'
+    && 'speechSynthesis' in window
+    && 'SpeechSynthesisUtterance' in window;
+}
+
 /** Only a stream ending in the active conversation may trigger autoplay. */
 export function shouldAutoplayFinishedReply(
   previousStreamingConversationId: string | null,
@@ -72,6 +79,7 @@ function teardown(): void {
     controller.abort();
     controller = null;
   }
+  if (hasAndroidBrowserTts()) window.speechSynthesis.cancel();
 }
 
 export const useTtsStore = create<TtsStore>((set, get) => ({
@@ -86,12 +94,14 @@ export const useTtsStore = create<TtsStore>((set, get) => ({
     if (healthProbe) return healthProbe;
     healthProbe = fetchTtsHealth()
       .then((health) => {
-        set({ available: health.available });
-        if (!health.available) healthProbe = null;
+        const available = health.available || hasAndroidBrowserTts();
+        set({ available });
+        if (!available) healthProbe = null;
       })
       .catch(() => {
-        set({ available: false });
-        healthProbe = null;
+        const available = hasAndroidBrowserTts();
+        set({ available });
+        if (!available) healthProbe = null;
       });
     return healthProbe;
   },
@@ -137,6 +147,24 @@ export const useTtsStore = create<TtsStore>((set, get) => ({
     } catch (err) {
       if (mine !== token) return;
       if (err instanceof DOMException && err.name === 'AbortError') return;
+      if (hasAndroidBrowserTts() && mine === token) {
+        teardown();
+        const utterance = new SpeechSynthesisUtterance(trimmed);
+        utterance.lang = navigator.language || 'en-US';
+        utterance.onend = () => {
+          if (mine === token) set({ state: 'idle', speakingId: null });
+        };
+        utterance.onerror = () => {
+          if (mine === token) set({ state: 'idle', speakingId: null, error: 'Android speech playback failed', errorId: id });
+        };
+        try {
+          window.speechSynthesis.speak(utterance);
+          set({ state: 'speaking', speakingId: id });
+          return;
+        } catch {
+          // Fall through to the server error below.
+        }
+      }
       teardown();
       set({
         state: 'idle',
