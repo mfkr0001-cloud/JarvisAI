@@ -17,9 +17,12 @@ import { OptInModal } from './components/OptInModal';
 import { UpdateChecker } from './components/Desktop/UpdateChecker';
 import { track, hashId } from './lib/analytics';
 import { offerAnalyticsChoice } from './lib/analytics-invitation';
+import { AndroidConnectScreen } from './components/AndroidConnectScreen';
 
 export default function App() {
   const [setupDone, setSetupDone] = useState(!isTauri());
+  const [mobileConnectSkipped, setMobileConnectSkipped] = useState(() => localStorage.getItem('jarviz-connect-skipped') === '1');
+  const isJarvizAndroid = typeof window !== 'undefined' && window.location.hostname === 'appassets.androidplatform.net';
   const handleSetupReady = useCallback(() => {
     setSetupDone(true);
     // Only fire once per install — guard against setup screen re-appearing
@@ -81,13 +84,13 @@ export default function App() {
         if (!cancelled) setModelsLoading(false);
       });
     return () => { cancelled = true; };
-  }, [setupDone, setModels, setModelsLoading]);
+  }, [setupDone, settings.apiUrl, settings.apiKey, setModels, setModelsLoading]);
 
   // Fetch server info
   useEffect(() => {
     if (!setupDone) return;
     fetchServerInfo().then(setServerInfo).catch(() => {});
-  }, [setupDone, setServerInfo]);
+  }, [setupDone, settings.apiUrl, settings.apiKey, setServerInfo]);
 
   // Poll savings and optionally share to Supabase
   useEffect(() => {
@@ -186,6 +189,15 @@ export default function App() {
 
   if (!setupDone) {
     return <SetupScreen onReady={handleSetupReady} />;
+  }
+
+  if (isJarvizAndroid && !settings.apiUrl && !mobileConnectSkipped) {
+    return (
+      <AndroidConnectScreen onContinueOffline={() => {
+        localStorage.setItem('jarviz-connect-skipped', '1');
+        setMobileConnectSkipped(true);
+      }} />
+    );
   }
 
   return (

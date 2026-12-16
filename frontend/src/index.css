@@ -754,3 +754,24 @@
   background: var(--color-accent);
   text-decoration: none;
 }
+
+/* Native JARVIZ Android shell: keep the touch UI stable around system bars. */
+html.jarviz-android,
+html.jarviz-android body,
+html.jarviz-android #root {
+  min-height: 100%;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html.jarviz-android body {
+  background: #070b11;
+}
+
+html.jarviz-android button,
+html.jarviz-android a,
+html.jarviz-android input,
+html.jarviz-android textarea,
+html.jarviz-android select {
+  touch-action: manipulation;
+}

@@ -2,18 +2,21 @@
 import './lib/polyfills';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter } from 'react-router';
+import { BrowserRouter, HashRouter } from 'react-router';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import App from './App';
 import { initApiBase } from './lib/api';
 import { initAnalytics } from './lib/analytics';
 import './index.css';
 
+const isJarvizAndroid =
+  typeof window !== 'undefined' && window.location.hostname === 'appassets.androidplatform.net';
+
 function applyTheme() {
   try {
     const raw = localStorage.getItem('openjarvis-settings');
     const settings = raw ? JSON.parse(raw) : {};
-    const theme = settings.theme || 'system';
+    const theme = settings.theme || (isJarvizAndroid ? 'dark' : 'system');
     if (theme === 'dark') {
       document.documentElement.classList.add('dark');
       document.documentElement.classList.remove('light');
@@ -22,6 +25,11 @@ function applyTheme() {
       document.documentElement.classList.remove('dark');
     }
   } catch { /* use system default */ }
+}
+
+if (isJarvizAndroid) {
+  document.title = 'JARVIZ AI';
+  document.documentElement.classList.add('jarviz-android');
 }
 
 applyTheme();
@@ -34,12 +42,13 @@ initApiBase().finally(() => {
   // a slow/failed identity fetch never delays UI render.
   void initAnalytics();
 
+  const Router = isJarvizAndroid ? HashRouter : BrowserRouter;
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <ErrorBoundary>
-        <BrowserRouter>
+        <Router>
           <App />
-        </BrowserRouter>
+        </Router>
       </ErrorBoundary>
     </StrictMode>,
   );
