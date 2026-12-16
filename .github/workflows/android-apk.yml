@@ -1,9 +1,12 @@
-name: Build JARVIZ Android APK
+name: JARVIZ Android APK
+
+run-name: Build JARVIZ Android APK (${{ github.ref_name }})
 
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - '**'
     paths:
       - 'android/**'
       - 'frontend/**'
@@ -13,15 +16,16 @@ on:
 permissions:
   contents: read
 
-env:
-  NODE_VERSION: '24'
-  GRADLE_VERSION: '8.11.1'
+concurrency:
+  group: jarviz-android-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-android:
-    name: Build Android APK
+    name: Build APK and ZIP
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
+
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -29,7 +33,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: '24'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
@@ -38,7 +42,7 @@ jobs:
 
       - name: Install frontend dependencies
         working-directory: frontend
-        run: npm ci
+        run: npm ci --no-audit --no-fund
 
       - name: Build mobile frontend assets
         working-directory: frontend
@@ -51,6 +55,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
@@ -61,18 +66,26 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: ${{ env.GRADLE_VERSION }}
+          gradle-version: '8.11.1'
+          cache-disabled: false
 
       - name: Build debug APK
         working-directory: android
-        run: gradle --no-daemon :app:assembleDebug
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
 
       - name: Package APK as ZIP
+        shell: bash
         run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
           mkdir -p release
-          cp android/app/build/outputs/apk/debug/app-debug.apk release/JARVIZ-AI-debug.apk
-          cd release
-          zip -9 JARVIZ-AI-Android.zip JARVIZ-AI-debug.apk
+          cp "$APK" release/JARVIZ-AI-debug.apk
+          (
+            cd release
+            sha256sum JARVIZ-AI-debug.apk > SHA256SUMS.txt
+            zip -9 JARVIZ-AI-Android.zip JARVIZ-AI-debug.apk SHA256SUMS.txt
+          )
 
       - name: Upload APK and ZIP
         uses: actions/upload-artifact@v4
@@ -81,5 +94,19 @@ jobs:
           path: |
             release/JARVIZ-AI-debug.apk
             release/JARVIZ-AI-Android.zip
+            release/SHA256SUMS.txt
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
+
+      - name: Add download instructions to job summary
+        if: success()
+        shell: bash
+        run: |
+          {
+            echo "## JARVIZ Android build completed"
+            echo ""
+            echo "- APK: JARVIZ-AI-debug.apk"
+            echo "- ZIP containing APK: JARVIZ-AI-Android.zip"
+            echo ""
+            echo "Download the JARVIZ-AI-Android artifact from this workflow run."
+          } >> "$GITHUB_STEP_SUMMARY"
