@@ -9,6 +9,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 // than failing the build, so the package/app stays publishable without it.
 // jarvis gui sets the proxy target without exposing an absolute API URL to the
 // browser, so requests stay on Vite's origin even on a custom frontend port.
+const androidBuild = process.env.OPENJARVIS_ANDROID_BUILD === '1';
 const apiTarget = process.env.OPENJARVIS_VITE_PROXY_TARGET
   || process.env.VITE_API_URL
   || 'http://localhost:8000';
@@ -19,10 +20,11 @@ export default defineConfig({
       '@': path.resolve(import.meta.dirname, './src'),
     },
   },
+  base: androidBuild ? './' : '/',
   plugins: [
     react(),
     tailwindcss(),
-    VitePWA({
+    ...(!androidBuild ? [VitePWA({
       registerType: 'autoUpdate',
       manifest: {
         name: 'OpenJarvis',
@@ -40,10 +42,12 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,ico,png,svg}'],
         navigateFallbackDenylist: [/^\/v1\//, /^\/health/, /^\/dashboard/, /^\/api\//],
       },
-    }),
+    })] : []),
   ],
   build: {
-    outDir: '../src/openjarvis/server/static',
+    outDir: androidBuild
+      ? '../android/app/src/main/assets/www'
+      : '../src/openjarvis/server/static',
     emptyOutDir: true,
     // Preserve the Vite 6 browser baseline for existing desktop webviews.
     target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
