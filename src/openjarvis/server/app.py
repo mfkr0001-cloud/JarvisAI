@@ -278,6 +278,8 @@ def create_app(
             "tauri://localhost",
             "http://tauri.localhost",
             "https://tauri.localhost",
+            # Android WebViewAssetLoader origin used by the JARVIZ mobile client.
+            "https://appassets.androidplatform.net",
         ]
     # Defense in depth: a literal "*" with credentials is unsafe. Refuse it.
     _origins = [o for o in _origins if o != "*"]
