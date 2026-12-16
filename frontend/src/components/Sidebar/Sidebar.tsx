@@ -28,6 +28,12 @@ export function Sidebar() {
 
   const sidebarOpen = useAppStore((s) => s.sidebarOpen);
   const toggleSidebar = useAppStore((s) => s.toggleSidebar);
+  const setSidebarOpen = useAppStore((s) => s.setSidebarOpen);
+  const isJarvizAndroid = typeof window !== 'undefined' && window.location.hostname === 'appassets.androidplatform.net';
+  const navigateTo = (path: string) => {
+    navigate(path);
+    if (window.matchMedia('(max-width: 767px)').matches) setSidebarOpen(false);
+  };
   const createConversation = useAppStore((s) => s.createConversation);
   const selectedModel = useAppStore((s) => s.selectedModel);
   const serverInfo = useAppStore((s) => s.serverInfo);
@@ -45,11 +51,11 @@ export function Sidebar() {
   const handleNewChat = () => {
     // Don't create a new chat if the current one is empty
     if (messages.length === 0) {
-      navigate('/');
+      navigateTo('/');
       return;
     }
     createConversation(selectedModel);
-    navigate('/');
+    navigateTo('/');
   };
 
   const navItems = [
@@ -102,6 +108,11 @@ export function Sidebar() {
             >
               <PanelLeftClose size={18} />
             </button>
+            {isJarvizAndroid && (
+              <div className="mr-auto ml-1 text-xs font-semibold tracking-[0.22em]" style={{ color: 'var(--color-accent)' }}>
+                JARVIZ <span style={{ color: 'var(--color-text-secondary)' }}>AI</span>
+              </div>
+            )}
             <div className="flex items-center gap-1">
               <button
                 onClick={() => updateSettings({ theme: nextTheme })}
@@ -198,7 +209,7 @@ export function Sidebar() {
               return (
                 <button
                   key={item.path}
-                  onClick={() => navigate(item.path)}
+                  onClick={() => navigateTo(item.path)}
                   className="relative flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors w-full text-left cursor-pointer"
                   style={{
                     background: isActive ? 'var(--color-accent-subtle)' : 'transparent',
